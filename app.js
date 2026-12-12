@@ -346,7 +346,6 @@
         targetRow = null;
         insertPosition = null;
         draggingRow.classList.add('is-dragging');
-        handle.setPointerCapture(e.pointerId);
 
         const onPointerMove = (moveEv) => {
           if (!draggingRow) return;
@@ -404,9 +403,9 @@
           draggingRow = null;
           targetRow = null;
           insertPosition = null;
-          handle.removeEventListener('pointermove', onPointerMove);
-          handle.removeEventListener('pointerup', onPointerUp);
-          handle.removeEventListener('pointercancel', onPointerUp);
+          window.removeEventListener('pointermove', onPointerMove);
+          window.removeEventListener('pointerup', onPointerUp);
+          window.removeEventListener('pointercancel', onPointerUp);
 
           const orderedIds = Array.from(tbody.querySelectorAll('tr[data-row-id]')).map(
             (r) => r.dataset.rowId
@@ -434,9 +433,9 @@
           showToast('บันทึกลำดับรายการแล้ว');
         };
 
-        handle.addEventListener('pointermove', onPointerMove);
-        handle.addEventListener('pointerup', onPointerUp);
-        handle.addEventListener('pointercancel', onPointerUp);
+        window.addEventListener('pointermove', onPointerMove);
+        window.addEventListener('pointerup', onPointerUp);
+        window.addEventListener('pointercancel', onPointerUp);
       });
     });
   }
