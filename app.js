@@ -178,9 +178,12 @@
           .join('');
 
         return `
-          <tr>
+          <tr data-row-id="${item.id}">
             <td class="col-sticky-left">
               <div class="row-meta-cell">
+                <span class="drag-handle" data-drag-handle="${item.id}" title="กดค้างแล้วลากขึ้น-ลงเพื่อย้ายตำแหน่ง">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><circle cx="9" cy="5" r="1.8"/><circle cx="9" cy="12" r="1.8"/><circle cx="9" cy="19" r="1.8"/><circle cx="15" cy="5" r="1.8"/><circle cx="15" cy="12" r="1.8"/><circle cx="15" cy="19" r="1.8"/></svg>
+                </span>
                 ${
                   imgUrl
                     ? `<img class="row-thumb" src="${imgUrl}" alt="${escapeHtml(item.name)}" data-item-photo="${item.id}" title="คลิกเพื่อดู/เปลี่ยนรูป" />`
@@ -313,6 +316,79 @@
         }
         await HarbinDB.saveDay(day);
         renderAll();
+      });
+    });
+
+    // Drag & Drop Row Reordering (Pointer Events: Desktop + Mobile)
+    bindRowDragReorder(tbody);
+  }
+
+  function bindRowDragReorder(tbody) {
+    let draggingRow = null;
+
+    tbody.querySelectorAll('[data-drag-handle]').forEach((handle) => {
+      handle.addEventListener('pointerdown', (e) => {
+        e.preventDefault();
+        draggingRow = handle.closest('tr[data-row-id]');
+        if (!draggingRow) return;
+        draggingRow.classList.add('is-dragging');
+        handle.setPointerCapture(e.pointerId);
+
+        const onPointerMove = (moveEv) => {
+          if (!draggingRow) return;
+          const rows = Array.from(tbody.querySelectorAll('tr[data-row-id]'));
+          const y = moveEv.clientY;
+          for (const row of rows) {
+            if (row === draggingRow) continue;
+            const rect = row.getBoundingClientRect();
+            const midY = rect.top + rect.height / 2;
+            if (y < midY && row.compareDocumentPosition(draggingRow) & Node.DOCUMENT_POSITION_FOLLOWING) {
+              tbody.insertBefore(draggingRow, row);
+              break;
+            } else if (y > midY && row.compareDocumentPosition(draggingRow) & Node.DOCUMENT_POSITION_PRECEDING) {
+              tbody.insertBefore(draggingRow, row.nextSibling);
+              break;
+            }
+          }
+        };
+
+        const onPointerUp = async () => {
+          if (!draggingRow) return;
+          draggingRow.classList.remove('is-dragging');
+          draggingRow = null;
+          handle.removeEventListener('pointermove', onPointerMove);
+          handle.removeEventListener('pointerup', onPointerUp);
+          handle.removeEventListener('pointercancel', onPointerUp);
+
+          const orderedIds = Array.from(tbody.querySelectorAll('tr[data-row-id]')).map(
+            (r) => r.dataset.rowId
+          );
+          if (state.categoryFilter === 'ทั้งหมด') {
+            orderedIds.forEach((id, idx) => {
+              const item = state.items.find((i) => i.id === id);
+              if (item) item.order = idx;
+            });
+          } else {
+            const slots = orderedIds
+              .map((id) => {
+                const it = state.items.find((i) => i.id === id);
+                return it ? (it.order ?? 0) : 0;
+              })
+              .sort((a, b) => a - b);
+            orderedIds.forEach((id, idx) => {
+              const item = state.items.find((i) => i.id === id);
+              if (item) item.order = slots[idx];
+            });
+          }
+
+          state.items.sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
+          await Promise.all(state.items.map((item) => HarbinDB.saveClosetItem(item)));
+          showToast('บันทึกลำดับรายการแล้ว');
+        };
+
+        handle.addEventListener('pointermove', onPointerMove);
+        handle.addEventListener('pointerup', onPointerUp);
+        handle.addEventListener('pointercancel', onPointerUp);
       });
     });
   }
