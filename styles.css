@@ -291,6 +291,10 @@ thead .col-sticky-right {
   cursor: grabbing;
 }
 
+tbody tr[data-row-id]:not(.is-dragging) {
+  transition: transform 0.18s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
 tr.is-dragging {
   opacity: 0.96;
   background: #E0F2FE !important;

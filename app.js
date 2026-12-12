@@ -325,91 +325,86 @@
   }
 
   function bindRowDragReorder(tbody) {
-    let draggingRow = null;
-    let startY = 0;
-    let targetRow = null;
-    let insertPosition = null; // 'above' | 'below'
-
-    function clearDropIndicators() {
-      tbody.querySelectorAll('tr.drop-above, tr.drop-below').forEach((r) => {
-        r.classList.remove('drop-above', 'drop-below');
-      });
-    }
-
     tbody.querySelectorAll('[data-drag-handle]').forEach((handle) => {
       handle.addEventListener('pointerdown', (e) => {
         e.preventDefault();
-        draggingRow = handle.closest('tr[data-row-id]');
+        const draggingRow = handle.closest('tr[data-row-id]');
         if (!draggingRow) return;
 
-        startY = e.clientY;
-        targetRow = null;
-        insertPosition = null;
+        const rows = Array.from(tbody.querySelectorAll('tr[data-row-id]'));
+        const startIdx = rows.indexOf(draggingRow);
+        const rowRects = rows.map((r) => r.getBoundingClientRect());
+        const rowHeight = rowRects[startIdx].height;
+        const startMidY = rowRects[startIdx].top + rowHeight / 2;
+        const rowMidYs = rowRects.map((rect) => rect.top + rect.height / 2);
+
+        const startY = e.clientY;
+        let targetIdx = startIdx;
+
         draggingRow.classList.add('is-dragging');
         document.body.style.touchAction = 'none';
         document.body.style.userSelect = 'none';
 
         const onPointerMove = (moveEv) => {
-          if (!draggingRow) return;
           const deltaY = moveEv.clientY - startY;
           draggingRow.style.transform = `translateY(${deltaY}px)`;
 
-          clearDropIndicators();
-          targetRow = null;
-          insertPosition = null;
+          const currentMidY = startMidY + deltaY;
+          let newTargetIdx = startIdx;
 
-          const rows = Array.from(tbody.querySelectorAll('tr[data-row-id]')).filter(
-            (r) => r !== draggingRow
-          );
-          const y = moveEv.clientY;
-
-          for (const row of rows) {
-            const rect = row.getBoundingClientRect();
-            if (y >= rect.top && y <= rect.bottom) {
-              targetRow = row;
-              insertPosition = y < rect.top + rect.height / 2 ? 'above' : 'below';
-              row.classList.add(insertPosition === 'above' ? 'drop-above' : 'drop-below');
-              break;
+          if (deltaY > 0) {
+            for (let i = startIdx + 1; i < rows.length; i++) {
+              if (currentMidY > rowMidYs[i]) newTargetIdx = i;
+            }
+          } else if (deltaY < 0) {
+            for (let i = startIdx - 1; i >= 0; i--) {
+              if (currentMidY < rowMidYs[i]) newTargetIdx = i;
             }
           }
 
-          if (!targetRow && rows.length > 0) {
-            const firstRect = rows[0].getBoundingClientRect();
-            const lastRect = rows[rows.length - 1].getBoundingClientRect();
-            if (y < firstRect.top) {
-              targetRow = rows[0];
-              insertPosition = 'above';
-              targetRow.classList.add('drop-above');
-            } else if (y > lastRect.bottom) {
-              targetRow = rows[rows.length - 1];
-              insertPosition = 'below';
-              targetRow.classList.add('drop-below');
-            }
+          if (newTargetIdx !== targetIdx) {
+            targetIdx = newTargetIdx;
+            rows.forEach((row, i) => {
+              if (i === startIdx) return;
+              if (targetIdx > startIdx && i > startIdx && i <= targetIdx) {
+                row.style.transform = `translateY(-${rowHeight}px)`;
+              } else if (targetIdx < startIdx && i < startIdx && i >= targetIdx) {
+                row.style.transform = `translateY(${rowHeight}px)`;
+              } else {
+                row.style.transform = '';
+              }
+            });
           }
         };
 
         const onPointerUp = async () => {
-          if (!draggingRow) return;
-          draggingRow.style.transform = '';
-          draggingRow.classList.remove('is-dragging');
-          clearDropIndicators();
-
-          if (targetRow && insertPosition) {
-            if (insertPosition === 'above') {
-              tbody.insertBefore(draggingRow, targetRow);
-            } else {
-              tbody.insertBefore(draggingRow, targetRow.nextSibling);
-            }
-          }
-
-          draggingRow = null;
-          targetRow = null;
-          insertPosition = null;
-          document.body.style.touchAction = '';
-          document.body.style.userSelect = '';
           window.removeEventListener('pointermove', onPointerMove);
           window.removeEventListener('pointerup', onPointerUp);
           window.removeEventListener('pointercancel', onPointerUp);
+
+          document.body.style.touchAction = '';
+          document.body.style.userSelect = '';
+
+          // Disable transition briefly so DOM swap + transform reset happen without double-animating
+          rows.forEach((r) => {
+            r.style.transition = 'none';
+            r.style.transform = '';
+          });
+          draggingRow.classList.remove('is-dragging');
+
+          if (targetIdx !== startIdx) {
+            if (targetIdx > startIdx) {
+              tbody.insertBefore(draggingRow, rows[targetIdx].nextSibling);
+            } else {
+              tbody.insertBefore(draggingRow, rows[targetIdx]);
+            }
+          }
+
+          // Force reflow then restore CSS transition
+          void tbody.offsetHeight;
+          rows.forEach((r) => {
+            r.style.transition = '';
+          });
 
           const orderedIds = Array.from(tbody.querySelectorAll('tr[data-row-id]')).map(
             (r) => r.dataset.rowId
@@ -434,7 +429,9 @@
 
           state.items.sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
           await Promise.all(state.items.map((item) => HarbinDB.saveClosetItem(item)));
-          showToast('บันทึกลำดับรายการแล้ว');
+          if (targetIdx !== startIdx) {
+            showToast('บันทึกลำดับรายการแล้ว');
+          }
         };
 
         window.addEventListener('pointermove', onPointerMove);
