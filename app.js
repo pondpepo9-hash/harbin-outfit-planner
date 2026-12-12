@@ -346,6 +346,8 @@
         targetRow = null;
         insertPosition = null;
         draggingRow.classList.add('is-dragging');
+        document.body.style.touchAction = 'none';
+        document.body.style.userSelect = 'none';
 
         const onPointerMove = (moveEv) => {
           if (!draggingRow) return;
@@ -403,6 +405,8 @@
           draggingRow = null;
           targetRow = null;
           insertPosition = null;
+          document.body.style.touchAction = '';
+          document.body.style.userSelect = '';
           window.removeEventListener('pointermove', onPointerMove);
           window.removeEventListener('pointerup', onPointerUp);
           window.removeEventListener('pointercancel', onPointerUp);

@@ -935,6 +935,12 @@ tr.drop-below td {
     width: 28px;
     height: 28px;
   }
+  .drag-handle {
+    width: 32px;
+    height: 38px;
+    background: var(--bg-page);
+    border: 1px solid var(--border-subtle);
+  }
   .lookbook-overview-grid {
     grid-template-columns: repeat(2, 1fr);
     gap: 10px;
