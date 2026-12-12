@@ -184,6 +184,7 @@
                 <span class="drag-handle" data-drag-handle="${item.id}" title="กดค้างแล้วลากขึ้น-ลงเพื่อย้ายตำแหน่ง">
                   <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><circle cx="9" cy="5" r="1.8"/><circle cx="9" cy="12" r="1.8"/><circle cx="9" cy="19" r="1.8"/><circle cx="15" cy="5" r="1.8"/><circle cx="15" cy="12" r="1.8"/><circle cx="15" cy="19" r="1.8"/></svg>
                 </span>
+                <span class="dragging-tag">กำลังเลือก</span>
                 ${
                   imgUrl
                     ? `<img class="row-thumb" src="${imgUrl}" alt="${escapeHtml(item.name)}" data-item-photo="${item.id}" title="คลิกเพื่อดู/เปลี่ยนรูป" />`
@@ -325,37 +326,84 @@
 
   function bindRowDragReorder(tbody) {
     let draggingRow = null;
+    let startY = 0;
+    let targetRow = null;
+    let insertPosition = null; // 'above' | 'below'
+
+    function clearDropIndicators() {
+      tbody.querySelectorAll('tr.drop-above, tr.drop-below').forEach((r) => {
+        r.classList.remove('drop-above', 'drop-below');
+      });
+    }
 
     tbody.querySelectorAll('[data-drag-handle]').forEach((handle) => {
       handle.addEventListener('pointerdown', (e) => {
         e.preventDefault();
         draggingRow = handle.closest('tr[data-row-id]');
         if (!draggingRow) return;
+
+        startY = e.clientY;
+        targetRow = null;
+        insertPosition = null;
         draggingRow.classList.add('is-dragging');
         handle.setPointerCapture(e.pointerId);
 
         const onPointerMove = (moveEv) => {
           if (!draggingRow) return;
-          const rows = Array.from(tbody.querySelectorAll('tr[data-row-id]'));
+          const deltaY = moveEv.clientY - startY;
+          draggingRow.style.transform = `translateY(${deltaY}px)`;
+
+          clearDropIndicators();
+          targetRow = null;
+          insertPosition = null;
+
+          const rows = Array.from(tbody.querySelectorAll('tr[data-row-id]')).filter(
+            (r) => r !== draggingRow
+          );
           const y = moveEv.clientY;
+
           for (const row of rows) {
-            if (row === draggingRow) continue;
             const rect = row.getBoundingClientRect();
-            const midY = rect.top + rect.height / 2;
-            if (y < midY && row.compareDocumentPosition(draggingRow) & Node.DOCUMENT_POSITION_FOLLOWING) {
-              tbody.insertBefore(draggingRow, row);
+            if (y >= rect.top && y <= rect.bottom) {
+              targetRow = row;
+              insertPosition = y < rect.top + rect.height / 2 ? 'above' : 'below';
+              row.classList.add(insertPosition === 'above' ? 'drop-above' : 'drop-below');
               break;
-            } else if (y > midY && row.compareDocumentPosition(draggingRow) & Node.DOCUMENT_POSITION_PRECEDING) {
-              tbody.insertBefore(draggingRow, row.nextSibling);
-              break;
+            }
+          }
+
+          if (!targetRow && rows.length > 0) {
+            const firstRect = rows[0].getBoundingClientRect();
+            const lastRect = rows[rows.length - 1].getBoundingClientRect();
+            if (y < firstRect.top) {
+              targetRow = rows[0];
+              insertPosition = 'above';
+              targetRow.classList.add('drop-above');
+            } else if (y > lastRect.bottom) {
+              targetRow = rows[rows.length - 1];
+              insertPosition = 'below';
+              targetRow.classList.add('drop-below');
             }
           }
         };
 
         const onPointerUp = async () => {
           if (!draggingRow) return;
+          draggingRow.style.transform = '';
           draggingRow.classList.remove('is-dragging');
+          clearDropIndicators();
+
+          if (targetRow && insertPosition) {
+            if (insertPosition === 'above') {
+              tbody.insertBefore(draggingRow, targetRow);
+            } else {
+              tbody.insertBefore(draggingRow, targetRow.nextSibling);
+            }
+          }
+
           draggingRow = null;
+          targetRow = null;
+          insertPosition = null;
           handle.removeEventListener('pointermove', onPointerMove);
           handle.removeEventListener('pointerup', onPointerUp);
           handle.removeEventListener('pointercancel', onPointerUp);
