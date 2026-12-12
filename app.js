@@ -5,9 +5,6 @@
 (function () {
   const CAT_FILTERS = ['ทั้งหมด', ...HarbinDB.CATEGORIES];
 
-  const DRIVE_CLIENT_ID_KEY = 'HarbinDriveClientId';
-  const DRIVE_FILE_NAME = 'harbin-outfit-planner-sync.json';
-
   const state = {
     days: [],
     items: [],
@@ -15,8 +12,7 @@
     activeTab: 'matrix', // 'matrix' | 'lookbook'
     lookbookMode: 'outer', // 'outer' | 'all'
     photoTarget: null, // { kind: 'item', id: string }
-    activeDayLookNumber: null,
-    driveAccessToken: null
+    activeDayLookNumber: null
   };
 
   function escapeHtml(str) {
@@ -723,142 +719,6 @@
         if (e.target === backdrop) backdrop.classList.add('hidden');
       });
     });
-
-    // ---- GOOGLE DRIVE SYNC ----
-    const savedClientId = localStorage.getItem(DRIVE_CLIENT_ID_KEY) || '';
-    document.getElementById('driveClientIdInput').value = savedClientId;
-
-    document.getElementById('openDriveModalBtn').addEventListener('click', () => {
-      updateDriveModalUI();
-      document.getElementById('driveModal').classList.remove('hidden');
-    });
-
-    document.getElementById('saveDriveClientIdBtn').addEventListener('click', () => {
-      const val = document.getElementById('driveClientIdInput').value.trim();
-      localStorage.setItem(DRIVE_CLIENT_ID_KEY, val);
-      showToast('บันทึก Client ID แล้ว');
-    });
-
-    document.getElementById('driveConnectBtn').addEventListener('click', () => {
-      const clientId = document.getElementById('driveClientIdInput').value.trim();
-      if (!clientId) {
-        showToast('กรุณากรอก Google OAuth Client ID ก่อน');
-        return;
-      }
-      localStorage.setItem(DRIVE_CLIENT_ID_KEY, clientId);
-      if (!window.google || !google.accounts || !google.accounts.oauth2) {
-        showToast('กำลังโหลด Google Sign-In กรุณาลองอีกครั้ง');
-        return;
-      }
-      const tokenClient = google.accounts.oauth2.initTokenClient({
-        client_id: clientId,
-        scope: 'https://www.googleapis.com/auth/drive.file',
-        callback: (resp) => {
-          if (resp.error) {
-            showToast('เชื่อมต่อ Google Drive ไม่สำเร็จ: ' + resp.error);
-            return;
-          }
-          state.driveAccessToken = resp.access_token;
-          updateDriveModalUI();
-          showToast('เชื่อมต่อ Google Drive สำเร็จ!');
-        }
-      });
-      tokenClient.requestAccessToken({ prompt: 'consent' });
-    });
-
-    document.getElementById('driveUploadBtn').addEventListener('click', uploadToGoogleDrive);
-    document.getElementById('driveDownloadBtn').addEventListener('click', downloadFromGoogleDrive);
-  }
-
-  function updateDriveModalUI() {
-    const connected = Boolean(state.driveAccessToken);
-    document.getElementById('driveStatusDot').classList.toggle('connected', connected);
-    document.getElementById('driveStatusText').textContent = connected
-      ? 'สถานะ: เชื่อมต่อ Google Drive แล้ว (พร้อม Sync)'
-      : 'สถานะ: ยังไม่ได้เชื่อมต่อ Google Drive';
-    document.getElementById('driveUploadBtn').classList.toggle('hidden', !connected);
-    document.getElementById('driveDownloadBtn').classList.toggle('hidden', !connected);
-    document.getElementById('driveConnectBtn').textContent = connected
-      ? 'เปลี่ยนบัญชี / ขอ Token ใหม่'
-      : 'เชื่อมต่อ / ล็อกอิน Google Drive';
-  }
-
-  async function findDriveSyncFile() {
-    const q = encodeURIComponent(`name='${DRIVE_FILE_NAME}' and trashed=false`);
-    const res = await fetch(
-      `https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id,name,modifiedTime)`,
-      { headers: { Authorization: `Bearer ${state.driveAccessToken}` } }
-    );
-    if (!res.ok) throw new Error('ไม่สามารถค้นหาไฟล์บน Google Drive ได้');
-    const data = await res.json();
-    return data.files && data.files.length > 0 ? data.files[0] : null;
-  }
-
-  async function uploadToGoogleDrive() {
-    if (!state.driveAccessToken) return;
-    try {
-      showToast('กำลังอัปโหลดข้อมูลและรูปภาพขึ้น Google Drive...');
-      const payload = await HarbinDB.exportAllData();
-      const existing = await findDriveSyncFile();
-
-      const boundary = 'harbin_sync_boundary_' + Date.now();
-      const metadata = existing
-        ? { name: DRIVE_FILE_NAME }
-        : { name: DRIVE_FILE_NAME, mimeType: 'application/json' };
-
-      const body =
-        `--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n` +
-        JSON.stringify(metadata) +
-        `\r\n--${boundary}\r\nContent-Type: application/json\r\n\r\n` +
-        JSON.stringify(payload) +
-        `\r\n--${boundary}--`;
-
-      const url = existing
-        ? `https://www.googleapis.com/upload/drive/v3/files/${existing.id}?uploadType=multipart`
-        : `https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart`;
-
-      const res = await fetch(url, {
-        method: existing ? 'PATCH' : 'POST',
-        headers: {
-          Authorization: `Bearer ${state.driveAccessToken}`,
-          'Content-Type': `multipart/related; boundary=${boundary}`
-        },
-        body
-      });
-      if (!res.ok) throw new Error('อัปโหลดไม่สำเร็จ');
-      const now = new Date().toLocaleTimeString('th-TH');
-      document.getElementById('driveStatusText').textContent = `สถานะ: อัปโหลดขึ้น Google Drive สำเร็จ (${now})`;
-      showToast('บันทึกข้อมูล + รูปภาพขึ้น Google Drive เรียบร้อย!');
-    } catch (err) {
-      showToast(err.message || 'เกิดข้อผิดพลาดในการอัปโหลด');
-    }
-  }
-
-  async function downloadFromGoogleDrive() {
-    if (!state.driveAccessToken) return;
-    try {
-      showToast('กำลังตรวจสอบไฟล์บน Google Drive...');
-      const existing = await findDriveSyncFile();
-      if (!existing) {
-        showToast('ยังไม่พบไฟล์สำรองใน Google Drive');
-        return;
-      }
-      if (!confirm('ต้องการดึงข้อมูลจาก Google Drive มาแทนที่ข้อมูลในเครื่องนี้หรือไม่?')) return;
-
-      const res = await fetch(
-        `https://www.googleapis.com/drive/v3/files/${existing.id}?alt=media`,
-        { headers: { Authorization: `Bearer ${state.driveAccessToken}` } }
-      );
-      if (!res.ok) throw new Error('ดาวน์โหลดไฟล์ไม่สำเร็จ');
-      const json = await res.json();
-      await HarbinDB.importAllData(json);
-      await loadAllData();
-      await renderAll();
-      document.getElementById('driveModal').classList.add('hidden');
-      showToast('ดึงข้อมูลและรูปภาพจาก Google Drive สำเร็จ!');
-    } catch (err) {
-      showToast(err.message || 'ไม่สามารถดึงข้อมูลได้');
-    }
   }
 
   async function init() {
