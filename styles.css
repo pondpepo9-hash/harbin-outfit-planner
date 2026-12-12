@@ -135,6 +135,18 @@ button, input, select { font-family: inherit; color: inherit; }
   cursor: pointer;
 }
 
+.drive-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--text-muted);
+}
+
+.drive-dot.connected {
+  background: var(--success-text);
+  box-shadow: 0 0 0 3px var(--success-bg);
+}
+
 .summary-strip {
   border-top: 1px solid var(--border-subtle);
   background: var(--bg-surface);

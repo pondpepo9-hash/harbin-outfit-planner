@@ -8,6 +8,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+Thai:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="styles.css" />
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
 </head>
 <body>
   <header class="app-header">
@@ -29,6 +30,10 @@
         <button class="btn-primary" id="addRowBtn" type="button">
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
           <span>เพิ่มรายการ</span>
+        </button>
+        <button class="icon-pill-btn" id="openDriveModalBtn" type="button" title="Sync กับ Google Drive">
+          <span class="drive-dot" id="driveStatusDot"></span>
+          <span class="hide-sm">GOOGLE DRIVE</span>
         </button>
         <button class="icon-pill-btn" id="openBackupModalBtn" type="button" title="Export / Import ข้อมูลสำรอง">
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
@@ -161,6 +166,50 @@
             <input type="file" id="importDataInput" accept=".json,application/json" hidden />
             <span>IMPORT BACKUP (.JSON)</span>
           </label>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: GOOGLE DRIVE SYNC -->
+  <div id="driveModal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3>SYNC กับ GOOGLE DRIVE</h3>
+        <button class="modal-close" data-close-modal="driveModal" aria-label="Close">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div class="drive-setup-box">
+          <label for="driveClientIdInput" style="display:block; font-size:0.78rem; font-weight:700; margin-bottom:5px;">
+            Google OAuth Client ID
+          </label>
+          <div style="display:flex; gap:6px;">
+            <input type="text" id="driveClientIdInput" placeholder="เช่น 1234567890-xxxx.apps.googleusercontent.com" style="flex:1; padding:8px 10px; border:1px solid var(--border-light); border-radius:8px; font-size:0.8rem;" />
+            <button type="button" class="btn-secondary" id="saveDriveClientIdBtn">บันทึก</button>
+          </div>
+          <details style="margin-top:8px; font-size:0.74rem; color:var(--text-secondary);">
+            <summary style="cursor:pointer; font-weight:600; color:var(--accent-ice);">วิธีสร้าง Client ID ฟรี (ทำครั้งเดียว)</summary>
+            <ol style="padding-left:18px; margin-top:6px; line-height:1.55;">
+              <li>ไปที่ <a href="https://console.cloud.google.com/" target="_blank" rel="noopener" style="color:var(--accent-ice);">Google Cloud Console</a> สร้าง Project ใหม่</li>
+              <li>เมนู <b>APIs &amp; Services → Library</b> ค้นหา <b>Google Drive API</b> แล้วกด <b>Enable</b></li>
+              <li>เมนู <b>OAuth consent screen</b> เลือก External → ใส่ชื่อแอป + อีเมลของคุณในช่อง Test users</li>
+              <li>เมนู <b>Credentials → Create Credentials → OAuth client ID</b> เลือก <b>Web application</b></li>
+              <li>ตรง <b>Authorized JavaScript origins</b> ใส่:<br /><code>https://pondpepo9-hash.github.io</code></li>
+              <li>คัดลอก <b>Client ID</b> มาวางในช่องด้านบนแล้วกดบันทึก</li>
+            </ol>
+          </details>
+        </div>
+
+        <hr class="divider" />
+
+        <div id="driveStatusText" style="font-size:0.8rem; color:var(--text-secondary); margin-bottom:12px;">
+          สถานะ: ยังไม่ได้เชื่อมต่อ Google Drive
+        </div>
+
+        <div style="display:flex; flex-direction:column; gap:8px;">
+          <button type="button" class="btn-primary full-width" id="driveConnectBtn">เชื่อมต่อ / ล็อกอิน Google Drive</button>
+          <button type="button" class="btn-secondary full-width hidden" id="driveUploadBtn">อัปโหลดข้อมูล + รูปภาพขึ้น Google Drive</button>
+          <button type="button" class="btn-secondary full-width hidden" id="driveDownloadBtn">ดึงข้อมูล + รูปภาพจาก Google Drive</button>
         </div>
       </div>
     </div>
