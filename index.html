@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>HARBIN WINTER OUTFIT PLANNER | 11–20</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+Thai:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="app-header">
+    <div class="header-inner">
+      <div class="brand">
+        <div class="brand-eyebrow">
+          <span class="ice-dot"></span>
+          <span>HARBIN TRIP · 11–20 DEC</span>
+        </div>
+        <h1 class="brand-title">HARBIN WINTER OUTFIT PLANNER</h1>
+      </div>
+
+      <div class="view-tabs" role="tablist">
+        <button class="view-tab active" data-switch-tab="matrix" type="button">ตารางจัดชุด</button>
+        <button class="view-tab" data-switch-tab="lookbook" type="button">หน้ารวมรูปชุด (แคปภาพ)</button>
+      </div>
+
+      <div class="header-actions">
+        <button class="btn-primary" id="addRowBtn" type="button">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+          <span>เพิ่มรายการ</span>
+        </button>
+        <button class="icon-pill-btn" id="openBackupModalBtn" type="button" title="Export / Import ข้อมูลสำรอง">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+          <span class="hide-sm">BACKUP</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Quick Summary Bar -->
+    <div class="summary-strip">
+      <div class="summary-strip-inner" id="summaryStrip"></div>
+    </div>
+  </header>
+
+  <main class="app-main">
+    <!-- TAB 1: MATRIX VIEW -->
+    <div id="matrixView">
+      <!-- Category Filter Pills -->
+      <div class="toolbar">
+        <div class="filter-pills" id="categoryFilterPills"></div>
+        <div class="toolbar-hint">คลิกช่องวันที่เพื่อติ๊กเลือก · คลิกช่องรูปเพื่ออัปโหลดรูป</div>
+      </div>
+
+      <!-- Simple Spreadsheet Matrix -->
+      <div class="table-card">
+        <div class="table-scroll">
+          <table class="sheet-table">
+            <thead id="sheetThead"></thead>
+            <tbody id="sheetTbody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Packing Pieces Breakdown (Separating Sets into Top + Bottom) -->
+      <section id="packingBox" class="packing-box"></section>
+    </div>
+
+    <!-- TAB 2: LOOKBOOK OVERVIEW (FOR SCREENSHOT) -->
+    <section id="lookbookView" class="hidden">
+      <div class="toolbar">
+        <div>
+          <h2 style="font-size:1rem; font-weight:700;">หน้ารวมชุด 11–20 DEC (สำหรับแคปภาพ)</h2>
+          <p style="font-size:0.76rem; color:var(--text-secondary);">แสดงเฉพาะชิ้นที่มองเห็นภายนอก (ตัวนอก · กางเกง · อื่น ๆ) หรือเลือกแสดงทั้งหมด</p>
+        </div>
+        <div class="filter-pills" id="lookbookModePills">
+          <button type="button" class="filter-pill active" data-lb-mode="outer">เฉพาะชิ้นนอก (ตัวนอก · กางเกง · อื่น ๆ)</button>
+          <button type="button" class="filter-pill" data-lb-mode="all">แสดงทุกชิ้น</button>
+        </div>
+      </div>
+      <div id="lookbookGrid" class="lookbook-overview-grid"></div>
+    </section>
+  </main>
+
+  <!-- MODAL: PHOTO VIEW / UPLOAD (FOR ITEM OR DAY) -->
+  <div id="photoModal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 id="photoModalTitle">รูปภาพ</h3>
+        <button class="modal-close" data-close-modal="photoModal" aria-label="Close">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div class="photo-preview-box">
+          <img id="photoModalImg" class="hidden" alt="Preview" />
+          <div id="photoModalEmpty" class="uploader-placeholder">
+            <span>ยังไม่มีรูปภาพ (รองรับ JPG, PNG, WEBP)</span>
+          </div>
+        </div>
+        <div style="display:flex; gap:8px; margin-top:14px;">
+          <label class="btn-primary upload-trigger" style="flex:1;">
+            <input type="file" id="photoModalFileInput" accept="image/jpeg,image/png,image/webp" hidden />
+            <span>อัปโหลด / เปลี่ยนรูป</span>
+          </label>
+          <button type="button" class="btn-secondary hidden" id="photoModalDeleteBtn" style="color: var(--danger-text);">ลบรูป</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: DAY OUTFIT LOOKBOOK (REFERENCE + ALL ITEMS USED THAT DAY) -->
+  <div id="dayLookModal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-card modal-lg">
+      <div class="modal-header">
+        <h3 id="dayLookModalTitle">ชุดวันที่ 11 DEC</h3>
+        <button class="modal-close" data-close-modal="dayLookModal" aria-label="Close">&times;</button>
+      </div>
+      <div class="modal-body day-look-body">
+        <div class="day-look-ref-col">
+          <div class="day-look-label">รูปตัวอย่างชุดเต็มตัว (OUTFIT REFERENCE)</div>
+          <div class="photo-preview-box day-ref-tall">
+            <img id="dayLookRefImg" class="hidden" alt="Day Outfit" />
+            <div id="dayLookRefEmpty" class="uploader-placeholder">
+              <span>ยังไม่มีรูปชุดประจำวัน</span>
+            </div>
+          </div>
+          <div style="display:flex; gap:8px; margin-top:10px;">
+            <label class="btn-primary upload-trigger" style="flex:1;">
+              <input type="file" id="dayLookRefFileInput" accept="image/jpeg,image/png,image/webp" hidden />
+              <span>อัปโหลด / เปลี่ยนรูปชุด</span>
+            </label>
+            <button type="button" class="btn-secondary hidden" id="dayLookRefDeleteBtn" style="color: var(--danger-text);">ลบ</button>
+          </div>
+        </div>
+
+        <div class="day-look-items-col">
+          <div class="day-look-label" id="dayLookItemsLabel">เสื้อผ้าที่ใช้ในวันนี้ (0 ชิ้น)</div>
+          <div id="dayLookItemsGrid" class="day-look-grid"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: BACKUP (EXPORT / IMPORT) -->
+  <div id="backupModal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3>สำรองข้อมูล (EXPORT / IMPORT)</h3>
+        <button class="modal-close" data-close-modal="backupModal" aria-label="Close">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div class="backup-section">
+          <h4>1. Export ข้อมูลสำรอง</h4>
+          <p>ดาวน์โหลดตาราง เสื้อผ้า และรูปภาพทั้งหมดเป็นไฟล์ <code>.json</code></p>
+          <button type="button" class="btn-primary full-width" id="exportDataBtn">EXPORT BACKUP (.JSON)</button>
+        </div>
+        <hr class="divider" />
+        <div class="backup-section">
+          <h4>2. Import ข้อมูลจากไฟล์สำรอง</h4>
+          <p>กู้คืนข้อมูลจากไฟล์ <code>.json</code> ที่เคย Export ไว้</p>
+          <label class="btn-secondary full-width upload-trigger">
+            <input type="file" id="importDataInput" accept=".json,application/json" hidden />
+            <span>IMPORT BACKUP (.JSON)</span>
+          </label>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+  <script src="db.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
